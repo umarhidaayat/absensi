@@ -56,8 +56,8 @@
                     $t_lateMins = 0; $t_earlyMins = 0; $t_overMins = 0; $t_overDays = 0;
 
                     foreach($userAbsen as $absen) {
-                        if (\Carbon\Carbon::parse($absen->date)->isWeekend() && $absen->time_in) {
-                            $t_overDays++;
+                        if ((stripos($absen->location, 'LEMBUR') !== false || \Carbon\Carbon::parse($absen->date)->isWeekend()) && $absen->time_in) {
+                             $t_overDays++;
                         }
                         $shift = $shiftLookup[$absen->location] ?? null;
                         if($shift && $absen->time_in) {

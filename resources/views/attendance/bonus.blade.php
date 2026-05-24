@@ -90,7 +90,7 @@
 
                             foreach($userAbsen as $absen) {
                                 // Hitung Lembur Hari Libur (Sabtu & Minggu)
-                                if (\Carbon\Carbon::parse($absen->date)->isWeekend() && $absen->time_in) {
+                                if ((stripos($absen->location, 'LEMBUR') !== false || \Carbon\Carbon::parse($absen->date)->isWeekend()) && $absen->time_in) {
                                     $t_overDays++;
                                 }
 
