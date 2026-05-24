@@ -33,7 +33,7 @@ class BonusController extends Controller
 
         $rateLate = $request->input('rate_late', 166);         
         $rateEarly = $request->input('rate_early', 0);       
-        $rateOverMin = $request->input('rate_over_min', 299); 
+        $rateOverMin = $request->input('rate_over_min', 209); 
         $rateOverDay = $request->input('rate_over_day', 55000); 
 
         $users = User::where('role', 'karyawan')->orderBy('name', 'asc')->get();
@@ -62,7 +62,7 @@ class BonusController extends Controller
 
         $rateLate = $request->input('rate_late', 166);         
         $rateEarly = $request->input('rate_early', 0);       
-        $rateOverMin = $request->input('rate_over_min', 299); 
+        $rateOverMin = $request->input('rate_over_min', 209); 
         $rateOverDay = $request->input('rate_over_day', 55000); 
 
         $users = User::where('role', 'karyawan')->orderBy('name', 'asc')->get();
