@@ -137,8 +137,9 @@ class RekapanController extends Controller
             Attendance::updateOrCreate(
                 ['user_id' => $id, 'date' => $date],
                 [
-                    'time_in' => !empty($timeIn) ? $timeIn . ':00' : null,
-                    'time_out' => !empty($timeOut) ? $timeOut . ':00' : null,
+                    // Gunakan strtotime agar format waktu selalu terbaca benar (H:i:s)
+                    'time_in' => !empty($timeIn) ? date('H:i:s', strtotime($timeIn)) : null,
+                    'time_out' => !empty($timeOut) ? date('H:i:s', strtotime($timeOut)) : null,
                     'location' => !empty($shiftInfo) ? $shiftInfo : '-', 
                     'status' => $finalStatus
                 ]
