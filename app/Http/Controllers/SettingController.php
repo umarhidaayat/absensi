@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Models\Office;
 use App\Models\Shift;
+use App\Models\Attendance;
+use Carbon\Carbon;
 
 class SettingController extends Controller
 {

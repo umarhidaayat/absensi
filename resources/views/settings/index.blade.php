@@ -132,4 +132,4 @@
     </div>
 
 </div>
-@endsection[cite: 16]
+@endsection

@@ -8,10 +8,10 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\RekapanController;
 use App\Http\Controllers\BonusController;
-use App\Http\Middleware\RoleCheck; // <-- Import Middleware yang baru kita buat
+use App\Http\Middleware\RoleCheck;
 
 // ==========================================
-// --- LALUAN GUEST (Belum Login) ---
+// --- GUEST (Belum Login) ---
 // ==========================================
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -19,10 +19,10 @@ Route::middleware('guest')->group(function () {
 });
 
 // ==========================================
-// --- LALUAN DILINDUNGI (Wajib Login) ---
+// --- TERAUTENTIKASI (Wajib Login) ---
 // ==========================================
 Route::middleware('auth')->group(function () {
-    
+
     // ------------------------------------------
     // ZON BERSAMA (Admin & Karyawan)
     // ------------------------------------------
@@ -36,17 +36,17 @@ Route::middleware('auth')->group(function () {
     Route::post('/rekapan/detail/{id}', [RekapanController::class, 'updateDetail'])->name('rekapan.updateDetail');
 
     // ------------------------------------------
-    // ZON PEKERJA (Kunci dengan RoleCheck:karyawan)
+    // ZON KARYAWAN (RoleCheck:karyawan)
     // ------------------------------------------
-    Route::middleware([RoleCheck::class.':karyawan'])->group(function () {
+    Route::middleware([RoleCheck::class . ':karyawan'])->group(function () {
         Route::get('/', [AttendanceController::class, 'ceklok'])->name('ceklok');
         Route::post('/ceklok', [AttendanceController::class, 'store'])->name('ceklok.store');
     });
 
     // ------------------------------------------
-    // ZON ADMIN (Kunci dengan RoleCheck:admin)
+    // ZON ADMIN (RoleCheck:admin)
     // ------------------------------------------
-    Route::middleware([RoleCheck::class.':admin'])->group(function () {
+    Route::middleware([RoleCheck::class . ':admin'])->group(function () {
         Route::get('/bonus', [BonusController::class, 'index'])->name('bonus');
         Route::get('/bonus/pdf', [BonusController::class, 'exportPdf'])->name('bonus.exportPdf');
 
@@ -57,16 +57,18 @@ Route::middleware('auth')->group(function () {
         Route::put('/akun/{id}', [AccountController::class, 'update'])->name('akun.update');
         Route::delete('/akun/{id}', [AccountController::class, 'destroy'])->name('akun.destroy');
 
+        // Rute statis /setting didahulukan sebelum rute berparameter
+        Route::delete('/setting/bersihkan-absensi', [SettingController::class, 'cleanupAttendances'])->name('setting.cleanupAttendances');
+        Route::delete('/setting/shift/{shift}', [SettingController::class, 'shiftDestroy'])->name('setting.shift.destroy');
+
         Route::get('/setting', [SettingController::class, 'index'])->name('setting.index');
         Route::get('/setting/tambah', [SettingController::class, 'create'])->name('setting.create');
         Route::post('/setting', [SettingController::class, 'store'])->name('setting.store');
         Route::get('/setting/{id}/edit', [SettingController::class, 'edit'])->name('setting.edit');
         Route::put('/setting/{id}', [SettingController::class, 'update'])->name('setting.update');
         Route::delete('/setting/{id}', [SettingController::class, 'destroy'])->name('setting.destroy');
-        
+
         Route::get('/setting/{office}/shift', [SettingController::class, 'shiftIndex'])->name('setting.shift');
         Route::post('/setting/{office}/shift', [SettingController::class, 'shiftStore'])->name('setting.shift.store');
-        Route::delete('/setting/shift/{shift}', [SettingController::class, 'shiftDestroy'])->name('setting.shift.destroy');
-        Route::delete('/setting/bersihkan-absensi', [SettingController::class, 'cleanupAttendances'])->name('setting.cleanupAttendances');    
-        });
+    });
 });
