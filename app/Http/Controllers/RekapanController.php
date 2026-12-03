@@ -18,13 +18,25 @@ class RekapanController extends Controller
         if ($now->day >= 25) {
             // Jika hari ini tanggal 25 atau lebih: 25 Bulan Ini - 24 Bulan Depan
             $start = $now->copy()->day(25)->toDateString();
-            $end = $now->copy()->addMonth()->day(24)->toDateString();
+            $end = $now->copy()->addMonthNoOverflow()->day(24)->toDateString();
         } else {
             // Jika hari ini sebelum tanggal 25: 25 Bulan Lalu - 24 Bulan Ini
-            $start = $now->copy()->subMonth()->day(25)->toDateString();
+            $start = $now->copy()->subMonthNoOverflow()->day(25)->toDateString();
             $end = $now->copy()->day(24)->toDateString();
         }
         return ['start' => $start, 'end' => $end];
+    }
+
+    private function buildShiftLookup($offices)
+    {
+        $shiftLookup = [];
+        foreach ($offices as $office) {
+            foreach ($office->shifts as $shift) {
+                $label = $office->name . ' - ' . $shift->name;
+                $shiftLookup[$label] = $shift;
+            }
+        }
+        return $shiftLookup;
     }
 
     public function index(Request $request)
@@ -42,7 +54,16 @@ class RekapanController extends Controller
 
         $attendances = Attendance::whereBetween('date', [$startDate, $endDate])->get();
 
-        return view('attendance.rekapan', compact('users', 'attendances', 'startDate', 'endDate'));
+        $offices = Office::with('shifts')->get();
+        $shiftLookup = $this->buildShiftLookup($offices);
+
+        $bonusSummaries = [];
+        foreach ($users as $user) {
+            $userAbsen = $attendances->where('user_id', $user->id);
+            $bonusSummaries[$user->id] = $this->calculateUserBonusSummary($userAbsen, $shiftLookup);
+        }
+
+        return view('attendance.rekapan', compact('users', 'attendances', 'startDate', 'endDate', 'bonusSummaries'));
     }
 
     public function detail(Request $request, $id)
@@ -63,6 +84,8 @@ class RekapanController extends Controller
             ->keyBy('date'); 
 
         $offices = Office::with('shifts')->get();
+        $shiftLookup = $this->buildShiftLookup($offices);
+        $detailSummary = $this->calculateUserBonusSummary($attendances->values(), $shiftLookup);
 
         $dates = [];
         $currentDate = Carbon::parse($startDate);
@@ -73,7 +96,7 @@ class RekapanController extends Controller
             $currentDate->addDay();
         }
 
-        return view('attendance.detail', compact('user', 'attendances', 'startDate', 'endDate', 'dates', 'offices'));
+        return view('attendance.detail', compact('user', 'attendances', 'startDate', 'endDate', 'dates', 'offices', 'detailSummary'));
     }
 
     public function exportPdf(Request $request, $id)
@@ -95,6 +118,8 @@ class RekapanController extends Controller
             ->keyBy('date'); 
 
         $offices = Office::with('shifts')->get();
+        $shiftLookup = $this->buildShiftLookup($offices);
+        $detailSummary = $this->calculateUserBonusSummary($attendances->values(), $shiftLookup);
 
         $dates = [];
         $currentDate = Carbon::parse($startDate);
@@ -106,7 +131,7 @@ class RekapanController extends Controller
         }
 
         // Generate PDF menggunakan view khusus
-        $pdf = Pdf::loadView('attendance.pdf', compact('user', 'attendances', 'startDate', 'endDate', 'dates', 'offices'))
+        $pdf = Pdf::loadView('attendance.pdf', compact('user', 'attendances', 'startDate', 'endDate', 'dates', 'offices', 'detailSummary'))
                   ->setPaper('a4', 'landscape'); // Menggunakan format A4 Lanskap agar tabel muat
 
         // Download file PDF
@@ -147,5 +172,69 @@ class RekapanController extends Controller
         }
 
         return back()->with('success', 'Perubahan log absensi & status berhasil disimpan ke database!');
+    }
+
+    private function calculateUserBonusSummary($userAbsen, array $shiftLookup, array $rates = [])
+    {
+        $rateLate    = $rates['rate_late'] ?? 166;
+        $rateEarly   = $rates['rate_early'] ?? 0;
+        $rateOverMin = $rates['rate_over_min'] ?? 209;
+        $rateOverDay = $rates['rate_over_day'] ?? 55000;
+
+        $lateMins = 0;
+        $earlyMins = 0;
+        $overMins = 0;
+        $overDays = 0;
+
+        foreach ($userAbsen as $absen) {
+            if ((stripos((string) $absen->location, 'LEMBUR') !== false || Carbon::parse($absen->date)->isWeekend()) && $absen->time_in) {
+                $overDays++;
+            }
+
+            $shift = $shiftLookup[$absen->location] ?? null;
+            if ($shift && $absen->time_in) {
+                $inParts = explode(':', $absen->time_in);
+                $inMins = ((int) ($inParts[0] ?? 0) * 60) + (int) ($inParts[1] ?? 0);
+
+                $startParts = explode(':', $shift->start_time);
+                $startMins = ((int) ($startParts[0] ?? 0) * 60) + (int) ($startParts[1] ?? 0);
+
+                if ($inMins > $startMins) {
+                    $lateMins += ($inMins - $startMins);
+                } elseif ($inMins < $startMins) {
+                    $earlyMins += ($startMins - $inMins);
+                }
+
+                if ($absen->time_out) {
+                    $outParts = explode(':', $absen->time_out);
+                    $outMins = ((int) ($outParts[0] ?? 0) * 60) + (int) ($outParts[1] ?? 0);
+
+                    $endParts = explode(':', $shift->end_time);
+                    $endMins = ((int) ($endParts[0] ?? 0) * 60) + (int) ($endParts[1] ?? 0);
+
+                    if ($outMins > $endMins) {
+                        $overMins += ($outMins - $endMins);
+                    }
+                }
+            }
+        }
+
+        $potonganTelat = $lateMins * $rateLate;
+        $bonusAwal = $earlyMins * $rateEarly;
+        $bonusLebihJam = $overMins * $rateOverMin;
+        $bonusLemburHari = $overDays * $rateOverDay;
+        $netTotal = ($bonusAwal + $bonusLebihJam + $bonusLemburHari) - $potonganTelat;
+
+        return [
+            'late_mins'         => $lateMins,
+            'early_mins'        => $earlyMins,
+            'over_mins'         => $overMins,
+            'over_days'         => $overDays,
+            'potongan_telat'    => $potonganTelat,
+            'bonus_awal'        => $bonusAwal,
+            'bonus_lebih_jam'   => $bonusLebihJam,
+            'bonus_lembur_hari' => $bonusLemburHari,
+            'net_total'         => $netTotal,
+        ];
     }
 }

@@ -67,5 +67,6 @@ Route::middleware('auth')->group(function () {
         Route::get('/setting/{office}/shift', [SettingController::class, 'shiftIndex'])->name('setting.shift');
         Route::post('/setting/{office}/shift', [SettingController::class, 'shiftStore'])->name('setting.shift.store');
         Route::delete('/setting/shift/{shift}', [SettingController::class, 'shiftDestroy'])->name('setting.shift.destroy');
-    });
+        Route::delete('/setting/bersihkan-absensi', [SettingController::class, 'cleanupAttendances'])->name('setting.cleanupAttendances');    
+        });
 });

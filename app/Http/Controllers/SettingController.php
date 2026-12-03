@@ -91,4 +91,41 @@ class SettingController extends Controller
         $shift->delete();
         return back()->with('success', 'Shift berhasil dihapus!');
     }
+
+    public function cleanupAttendances(Request $request)
+    {
+        if (auth()->user()->role !== 'admin') {
+            abort(403, 'Akses Ditolak! Hanya Admin yang dapat menghapus data absensi.');
+        }
+
+        $validated = $request->validate([
+            'start_date' => ['required', 'date'],
+            'end_date'   => ['required', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $startDate = Carbon::parse($validated['start_date'])->toDateString();
+        $endDate   = Carbon::parse($validated['end_date'])->toDateString();
+
+        // Hitung awal periode cut-off 25-24 aktif saat ini agar data berjalan aman
+        $now = Carbon::now();
+        $activeStart = $now->day >= 25
+            ? $now->copy()->day(25)->toDateString()
+            : $now->copy()->subMonthNoOverflow()->day(25)->toDateString();
+
+        if ($endDate >= $activeStart) {
+            return back()->with(
+                'error',
+                'Tanggal akhir tidak boleh masuk ke periode aktif saat ini (mulai ' . Carbon::parse($activeStart)->format('d M Y') . ').'
+            );
+        }
+
+        $deletedCount = Attendance::whereBetween('date', [$startDate, $endDate])->delete();
+
+        return back()->with(
+            'success',
+            "Berhasil menghapus {$deletedCount} data absensi periode "
+            . Carbon::parse($startDate)->format('d M Y') . ' s/d '
+            . Carbon::parse($endDate)->format('d M Y') . '.'
+        );
+    }
 }

@@ -1,6 +1,20 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $summary = $detailSummary ?? [
+        'late_mins'         => 0,
+        'early_mins'        => 0,
+        'over_mins'         => 0,
+        'over_days'         => 0,
+        'potongan_telat'    => 0,
+        'bonus_awal'        => 0,
+        'bonus_lebih_jam'   => 0,
+        'bonus_lembur_hari' => 0,
+        'net_total'         => 0,
+    ];
+@endphp
+
 <div class="w-full">
     
     <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
@@ -20,6 +34,43 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
                 Export PDF
             </a>
+        </div>
+    </div>
+
+    {{-- Ringkasan Bonus & Potongan Karyawan --}}
+    <div class="bg-white p-5 rounded-2xl shadow-sm mb-6 border border-gray-100">
+        <div class="mb-4">
+            <h3 class="text-sm font-black uppercase tracking-wider text-gray-800">Ringkasan Bonus & Potongan</h3>
+            <p class="text-xs text-gray-500">Kalkulasi otomatis berdasarkan log absensi & tarif periode ini</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center">
+            <div class="p-3.5 rounded-xl bg-rose-50/50 border border-rose-100 text-right sm:text-left">
+                <span class="text-xs text-rose-500 font-bold block">{{ $summary['late_mins'] }} Mnt (Terlambat)</span>
+                <span class="text-base font-black text-rose-700">-Rp {{ number_format($summary['potongan_telat'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-right sm:text-left">
+                <span class="text-xs text-emerald-500 font-bold block">{{ $summary['early_mins'] }} Mnt (Datang Awal)</span>
+                <span class="text-base font-black text-emerald-700">+Rp {{ number_format($summary['bonus_awal'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100 text-right sm:text-left">
+                <span class="text-xs text-indigo-500 font-bold block">{{ $summary['over_mins'] }} Mnt (Kelebihan Jam)</span>
+                <span class="text-base font-black text-indigo-700">+Rp {{ number_format($summary['bonus_lebih_jam'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-100 text-right sm:text-left">
+                <span class="text-xs text-amber-500 font-bold block">{{ $summary['over_days'] }} Hari (Lembur Hari)</span>
+                <span class="text-base font-black text-amber-700">+Rp {{ number_format($summary['bonus_lembur_hari'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-right">
+                <span class="text-[10px] uppercase font-black text-gray-500 tracking-widest block">Total Bersih</span>
+                <span class="text-xl font-black {{ $summary['net_total'] >= 0 ? 'text-indigo-600' : 'text-rose-600' }}">
+                    Rp {{ number_format($summary['net_total'], 0, ',', '.') }}
+                </span>
+            </div>
         </div>
     </div>
 

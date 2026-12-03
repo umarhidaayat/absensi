@@ -1,10 +1,33 @@
 @extends('layouts.app')
 
 @section('content')
+@php
+    $summary = [
+        'late_mins'         => 0,
+        'early_mins'        => 0,
+        'over_mins'         => 0,
+        'over_days'         => 0,
+        'potongan_telat'    => 0,
+        'bonus_awal'        => 0,
+        'bonus_lebih_jam'   => 0,
+        'bonus_lembur_hari' => 0,
+        'net_total'         => 0,
+    ];
+
+    foreach ($users as $u) {
+        $s = $bonusSummaries[$u->id] ?? [];
+        foreach ($summary as $key => $val) {
+            $summary[$key] += $s[$key] ?? 0;
+        }
+    }
+@endphp
+
 <div class="w-full">
     <div class="mb-6">
         <h2 class="text-2xl font-extrabold text-gray-900 tracking-tight">Rekap Absensi</h2>
-        <p class="text-gray-500 text-sm font-medium mt-1">Laporan Rekapitulasi Kehadiran</p>
+        <p class="text-gray-500 text-sm font-medium mt-1">
+            {{ auth()->user()->role === 'karyawan' ? 'Laporan Rekapitulasi Kehadiran, Potongan & Bonus Anda' : 'Laporan Rekapitulasi Kehadiran' }}
+        </p>
     </div>
     
     <div class="bg-white p-5 rounded-2xl shadow-sm mb-6 border border-gray-100">
@@ -24,6 +47,47 @@
                 </button>
             </div>
         </form>
+    </div>
+
+    {{-- Ringkasan Potongan & Bonus di Bagian Atas --}}
+    <div class="bg-white p-5 rounded-2xl shadow-sm mb-6 border border-gray-100">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+            <div>
+                <h3 class="text-sm font-black uppercase tracking-wider text-gray-800">
+                    {{ auth()->user()->role === 'karyawan' ? 'Ringkasan Bonus & Potongan Anda' : 'Ringkasan Bonus & Potongan (Semua Karyawan)' }}
+                </h3>
+                <p class="text-xs text-gray-500">Periode {{ \Carbon\Carbon::parse($startDate)->format('d M Y') }} s/d {{ \Carbon\Carbon::parse($endDate)->format('d M Y') }}</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center">
+            <div class="p-3.5 rounded-xl bg-rose-50/50 border border-rose-100 text-right sm:text-left">
+                <span class="text-xs text-rose-500 font-bold block">{{ $summary['late_mins'] }} Mnt (Terlambat)</span>
+                <span class="text-base font-black text-rose-700">-Rp {{ number_format($summary['potongan_telat'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-right sm:text-left">
+                <span class="text-xs text-emerald-500 font-bold block">{{ $summary['early_mins'] }} Mnt (Datang Awal)</span>
+                <span class="text-base font-black text-emerald-700">+Rp {{ number_format($summary['bonus_awal'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-100 text-right sm:text-left">
+                <span class="text-xs text-indigo-500 font-bold block">{{ $summary['over_mins'] }} Mnt (Kelebihan Jam)</span>
+                <span class="text-base font-black text-indigo-700">+Rp {{ number_format($summary['bonus_lebih_jam'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-100 text-right sm:text-left">
+                <span class="text-xs text-amber-500 font-bold block">{{ $summary['over_days'] }} Hari (Lembur Hari)</span>
+                <span class="text-base font-black text-amber-700">+Rp {{ number_format($summary['bonus_lembur_hari'], 0, ',', '.') }}</span>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-gray-50 border border-gray-200 text-right">
+                <span class="text-[10px] uppercase font-black text-gray-500 tracking-widest block">Total Bersih</span>
+                <span class="text-xl font-black {{ $summary['net_total'] >= 0 ? 'text-indigo-600' : 'text-rose-600' }}">
+                    Rp {{ number_format($summary['net_total'], 0, ',', '.') }}
+                </span>
+            </div>
+        </div>
     </div>
 
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
